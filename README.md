@@ -1,294 +1,134 @@
-# Flutter Personal Finance App
+# Personal Finance
 
-A personal finance tracker built with Flutter, SQLite, SharedPreferences, and Riverpod. Tracks daily income and expenses with category breakdowns and a live pie-chart dashboard.
+An offline-first personal finance app built with **Flutter**, **Riverpod** and **SQLite**.
+Track income and expenses, stay inside a monthly budget, see where your money goes, and save
+toward goals. All data stays on the device.
+
+![CI](https://github.com/vishnu97770/Personal-Finance-Repository/actions/workflows/ci.yml/badge.svg)
 
 ---
 
-## Current Implementation Status
+## Features
 
-> Last updated after: Clean Architecture restructuring of the Expenses feature.
+| Area | What it does |
+|---|---|
+| **Accounts** | Local sign-up / sign-in with salted PBKDF2 password hashing, session restore, per-user data isolation |
+| **Onboarding** | Three-step first-run setup: welcome → currency (INR, USD, EUR, GBP) → optional monthly budget |
+| **Transactions** | Add, edit and delete income/expenses with categories, dates and notes. Swipe to delete with **Undo**, search, income/expense filter, list grouped by day |
+| **Dashboard** | This month's net amount and overall balance, budget progress with a "safe to spend per day" figure, spending-by-category donut, goal previews, recent activity |
+| **Insights** | Month picker, summary figures, category breakdown, 6-month income vs. expense bar chart |
+| **Savings goals** | Create goals with a target and optional deadline, add or withdraw money, progress tracking, "save X per month to hit your date" |
+| **Settings** | Currency, monthly budget, light / dark / system theme, delete all transactions (with confirmation) |
 
-### What's built and working
+Every screen handles **loading, empty and error states**, every form is **validated**, and
+failures show a friendly message instead of a crash.
 
-| Screen | Route | Status | Notes |
-|---|---|---|---|
-| Auth (login / sign-up) | `/` | ✅ Working | Real SQLite auth; email + password validation; duplicate-signup check; inline error messages |
-| Dashboard | `/dashboard` | ✅ Working | Riverpod `ConsumerWidget`; live expense + income pie charts; session-restored username |
-| My Expenses | `/expenses_detail` | ✅ Working | Add / clear-all; Riverpod + repository pattern; charts update on mutation |
-| My Income | `/income_detail` | ✅ Working | Add / clear-all; Riverpod providers; charts update on mutation |
-| My Profile | `/profile` | ✅ Working | Edit username; session-persisted; logout clears SharedPreferences session |
-| Help & Support | `/help` | ✅ Working | FAQ (10 expandable items), Help Centre (contact info + clipboard copy), Feedback form |
-| About | `/about` | ⚠️ Stale | Static content; still says "DartPad Edition" — needs updating |
-| Account Centre | `/account_center` | ⚠️ Partial | Displays user info via `UserData` statics, not reactive to `userProvider` |
-| Account Status | `/account_status` | ⚠️ Partial | Static "Active" display; reads `UserData` statics directly |
-| Add Account | `/add_account` | ⚠️ Simulated | UI-only dialog; no real multi-account support |
+## Tech stack
 
-### Navigation flow (actual)
+- **Flutter 3.44 / Dart 3.8**, Material 3 with light and dark themes
+- **flutter_riverpod 2.6**: `Notifier` / `AsyncNotifier`, dependency injection through provider overrides
+- **sqflite** on mobile and **sqflite_common_ffi** on desktop and in tests: relational data with schema migrations
+- **shared_preferences**: lightweight per-user settings
+- **intl**: locale-aware currency and date formatting
+- **crypto**: PBKDF2-HMAC-SHA256 password hashing
+- Charts are drawn with `CustomPainter`, with no chart dependency
 
-```
-App launch
-  └─ SharedPreferences session check
-       ├─ session found  → /dashboard
-       └─ no session     → / (AuthScreen)
+## Architecture
 
-/ (AuthScreen) → login or sign up → /dashboard
-
-/dashboard
-  ├─ tap "My Expenses"  → /expenses_detail
-  ├─ tap "My Income"    → /income_detail
-  └─ tap avatar         → /profile
-       ├─ Account Centre → /account_center
-       ├─ Help           → /help → FaqScreen (push, no named route)
-       ├─ Account Status → /account_status
-       ├─ About          → /about
-       ├─ Add Account    → /add_account
-       └─ Logout         → / (clears session, removes all routes)
-```
-
-### Planned vs. Current
-
-| Feature | Planned | Current |
-|---|---|---|
-| State management | Riverpod everywhere | ✅ Riverpod for expenses, income, auth/user · ⚠️ `AccountCenterScreen` / `AccountStatusScreen` still read `UserData` statics |
-| Storage — expenses | SQLite | ✅ SQLite via `SqliteExpenseRepository` |
-| Storage — income | SQLite | ✅ SQLite via `DatabaseHelper` (repository migration pending) |
-| Storage — auth | SQLite | ✅ SQLite via `DatabaseHelper` |
-| Session persistence | SharedPreferences | ✅ `SessionService` wrapping SharedPreferences |
-| Auth | Real credential check | ✅ Email + password validated against SQLite `users` table |
-| Expenses — architecture | Clean Architecture (domain / data / presentation) | ✅ Fully migrated to `features/expenses/` |
-| Income — architecture | Clean Architecture | ⏳ Riverpod only; `features/income/` migration pending |
-| Auth — architecture | Clean Architecture | ⏳ Riverpod only; `features/auth/` migration pending |
-| Dashboard — architecture | Feature module | ⏳ Still in `lib/screens/`; depends on both expense + income providers |
-| Help screen | Navigation only | ✅ Expandable FAQ, Help Centre sheet, Feedback form |
-| Budget / savings goals | Planned | ❌ Not started |
-| Per-item delete | Planned | ❌ Clear-all only |
-| Search / date filtering | Planned | ❌ Not started |
-| Unit / widget tests | Planned | ❌ None yet |
-| Multi-device sync / cloud | Future | ❌ Not started |
-
-### Current folder structure
+The app is organised **feature-first**, with each feature split into three layers:
 
 ```
 lib/
-├── db/
-│   └── db_helper.dart              # DB init, schema migrations (v3), income + auth CRUD
-├── features/
-│   └── expenses/                   # ✅ Fully Clean Architecture
-│       ├── domain/
-│       │   ├── expense.dart            # Pure entity
-│       │   ├── expense_categories.dart # Category → Color constants
-│       │   └── expense_repository.dart # Abstract interface
-│       ├── data/
-│       │   └── sqlite_expense_repository.dart  # SQLite implementation
-│       └── presentation/
-│           ├── providers/
-│           │   └── expense_providers.dart  # expenseRepositoryProvider, expensesProvider, totals
-│           ├── screens/
-│           │   └── expenses_screen.dart
-│           └── widgets/
-│               └── expense_block.dart
-├── models/
-│   ├── financial_data.dart         # Income-source → Color constants (expense constants moved to feature)
-│   ├── income.dart                 # Income entity (CA migration pending)
-│   └── user_data.dart              # Static user fields (legacy; being phased out by userProvider)
-├── providers/
-│   ├── auth_providers.dart         # UserState, UserNotifier, userProvider
-│   └── financial_providers.dart    # Income providers (expense providers moved to feature)
-├── screens/
-│   ├── about_screen.dart
-│   ├── account_center_screen.dart
-│   ├── account_status_screen.dart
-│   ├── add_account_screen.dart
-│   ├── auth_screen.dart            # ConsumerStatefulWidget; real SQLite auth
-│   ├── dashboard_screen.dart       # ConsumerWidget; watches expense + income providers
-│   ├── faq_screen.dart             # 10 expandable FAQ items
-│   ├── help_screen.dart            # HelpCard list; FAQ nav, Help Centre sheet, Feedback form
-│   ├── income_screen.dart          # ConsumerStatefulWidget; Riverpod (not CA yet)
-│   └── profile_screen.dart         # ConsumerStatefulWidget; userProvider
-├── services/
-│   └── session_service.dart        # SharedPreferences session wrapper
-├── widgets/
-│   ├── chart_tile.dart
-│   ├── dashboard_tile.dart
-│   ├── help_card.dart
-│   ├── income_block.dart           # Not yet moved to features/income/
-│   └── simple_pie_chart.dart       # Custom pie chart (CustomPainter)
-└── main.dart                       # ProviderScope, session restore, named routes
-```
-
----
-
-## Build & Setup
-
-### Prerequisites
-
-| Tool | Required version |
-|---|---|
-| Flutter SDK | 3.24.0+ |
-| Dart SDK | 3.5.0+ (bundled with Flutter) |
-| Android SDK | API 21+ (for Android target) |
-
-### Install dependencies
-
-```bash
-flutter pub get
-```
-
-### Run
-
-```bash
-# Android (emulator or device)
-flutter run
-
-# Linux desktop
-flutter run -d linux
-
-# Web (not actively tested)
-flutter run -d chrome
-```
-
-### Build release
-
-```bash
-# Android APK
-flutter build apk --release
-
-# Linux
-flutter build linux --release
-```
-
-**iOS / macOS** require a macOS machine with Xcode installed. Runner targets exist in the project but have not been tested against a Mac environment.
-
-### pubspec.yaml dependencies
-
-```yaml
-dependencies:
-  flutter:           sdk: flutter
-  sqflite:           ^2.3.3    # Local SQLite database
-  path:              ^1.9.0    # DB path resolution
-  flutter_riverpod:  ^2.5.1    # State management
-  shared_preferences: ^2.3.2   # Session persistence
-  cupertino_icons:   ^1.0.8
-```
-
-### SQLite schema (current version: 3)
-
-| Table | Columns |
-|---|---|
-| `users` | `id`, `email UNIQUE`, `password`, `username DEFAULT ''` |
-| `expenses` | `id`, `amount REAL`, `category TEXT`, `reason TEXT`, `colorValue INTEGER`, `dateMs INTEGER` |
-| `income` | `id`, `amount REAL`, `source TEXT`, `reason TEXT`, `colorValue INTEGER`, `dateMs INTEGER` |
-
----
-
-## Known Limitations & TODOs
-
-1. **Income + Auth features** not yet migrated to Clean Architecture — `lib/features/income/` and `lib/features/auth/` directories don't exist yet. Income CRUD still goes through `DatabaseHelper` directly rather than a repository interface.
-2. **`AccountCenterScreen` / `AccountStatusScreen`** read `UserData.username` / `UserData.email` static fields instead of watching `userProvider` — they won't react to live profile updates.
-3. **`AboutScreen`** still contains "DartPad Edition" copy — needs to reflect the native Flutter app.
-4. **`AddAccountScreen`** is a UI-only simulation — tapping "Create Account" shows a SnackBar but doesn't persist anything.
-5. **No per-item delete** — expenses and income can only be cleared entirely. Swipe-to-delete per entry is planned.
-6. **Dashboard** still lives in `lib/screens/` rather than its own feature module; it should move once both expense and income features are fully in `lib/features/`.
-7. **`DatabaseHelper`** still handles income and auth CRUD — these should be extracted to `SqliteIncomeRepository` and `SqliteAuthRepository` when those features are migrated.
-8. **No test suite** — no unit, widget, or integration tests exist yet.
-9. **No search or date filtering** on the expense or income lists.
-10. **Pie charts show empty grey circle** when there are no entries — no illustrated empty state per the design doc's specification.
-
----
-
-## Planned Design (Original Design Doc)
-
-The sections below document the original design intent. Items marked ✅ in the table above are implemented; the rest remain aspirational.
-
-### 1. Problem Framing
-
-The core problem this project addresses is the lack of awareness and control people have over their daily spending.
-Users often struggle to track expenses, understand spending patterns, and meet savings goals.
-The app will provide simple daily tracking, category-wise insights, and a clear visual summary.
-Core user flow: Onboarding → Add Daily Expense → View Dashboard Insights → Track Savings Goals.
-
-### 2. Architecture Choice
-
-Architecture Selected: **Clean Architecture (Layered)**
-
-Justification:
-- Separates UI, business logic, and data clearly.
-- Supports scalability as new features like budgeting, AI insights, or bank integration can be added easily.
-- Maintains testability with isolated layers.
-
-Data flow: `UI → Provider → Use Cases → Repository → Local DB / API`
-
-### 3. State Management Plan
-
-Chosen State Management: **Riverpod**
-
-Reasons:
-- Scalable for medium-to-large applications.
-- Eliminates context dependency; easy global access.
-- Supports reactive updates ideal for dashboards and financial charts.
-- Good performance with fine-grained state providers.
-
-### 4. UI/UX Layout Strategy
-
-Guiding Principles: Simplicity, clarity, minimum clicks.
-
-Navigation Flow:
-- Splash → Onboarding → Home Dashboard (Daily Spend, Remaining Budget, Graph) → Add Expense → Categories → Savings Goals → Settings
-
-Wireframe Logic:
-- Home screen shows insights at top, expense list below.
-- Add expense is a clean single-form flow.
-- Graphs use smooth animation and clear icons.
-
-### 5. Service & Data Layer Design
-
-APIs: (Optional Future Integration)
-- Currency API
-- Bank Sync API (Later Stage)
-
-Local Storage:
-- SQLite for storing expenses and income.
-- SharedPreferences for session persistence.
-
-Caching Strategy:
-- Last 7 days dashboard data cached for performance.
-
-Async Operations:
-- Handled via repositories with try/catch boundaries.
-- No business logic inside UI widgets.
-
-### 6. Error & Edge Case Handling
-
-Validation:
-- Prevent empty inputs.
-- Restrict negative amounts.
-
-Network Failure:
-- Graceful fallback to cached data.
-
-Loading States:
-- Shimmer UI placeholders.
-
-Empty States:
-- Illustrated empty screens prompting users to add transactions.
-
-### 7. Scalability & Maintainability
-
-Target Folder Structure (in progress — expenses complete, income + auth pending):
-
-```
-lib/
+├── main.dart                 # opens storage, injects it into ProviderScope, startup error screen
+├── app.dart                  # MaterialApp + AuthGate (state-driven root screen)
 ├── core/
-├── features/
-│   ├── expenses/     ✅ done
-│   ├── income/       ⏳ pending
-│   ├── auth/         ⏳ pending
-│   └── dashboard/    ⏳ pending
+│   ├── database/             # AppDatabase: schema, versioned migrations
+│   ├── errors/               # AppException + user-friendly error mapping
+│   ├── theme/                # design tokens (spacing, colours), light/dark themes
+│   ├── utils/                # money parsing/formatting, dates, validators
+│   ├── widgets/              # shared empty/error/loading views, snackbars, dialogs
+│   └── providers.dart        # infrastructure providers (db, prefs, clock)
+└── features/
+    ├── auth/                 # sign-up/in, session, password hashing
+    │   ├── domain/           #   AppUser, AuthRepository (interface), PasswordHasher
+    │   ├── data/             #   SqliteAuthRepository, SessionStore
+    │   └── presentation/     #   AuthScreen, AuthController
+    ├── transactions/         # same three layers
+    ├── insights/             # dashboard, analytics, pure-Dart FinanceCalculator
+    ├── goals/
+    ├── settings/
+    ├── onboarding/
+    ├── profile/
+    └── home/                 # bottom-navigation shell
 ```
 
-Modularization:
-- Each feature (expenses, goals, dashboard) kept independent.
+- **Domain** holds plain Dart models, repository *interfaces* and business rules, with no Flutter or
+  SQLite imports. For example, `FinanceCalculator` computes monthly summaries, budget status
+  and trends, and is fully unit-tested.
+- **Data** holds the SQLite / SharedPreferences implementations. It is the only layer that knows
+  table and column names.
+- **Presentation** holds widgets and Riverpod controllers. Widgets depend on controllers, controllers
+  depend on repository interfaces, and providers wire in the concrete implementation.
 
-Future Scalability:
-- Can extend to analytics, budgeting automation, notifications, AI recommendations.
-- Maintainability ensured through clean layered separation and Riverpod scalability.
+### Key engineering decisions
+
+| Decision | Why |
+|---|---|
+| **Money stored as integer minor units** (paise/cents) | Floating-point amounts accumulate rounding errors (`0.1 + 0.2 != 0.3`). Integers are exact. |
+| **Versioned SQLite migrations** (v1 → v4) | Existing users keep their data. v4 merges the old `expenses` and `income` tables into one `transactions` table, converts REAL amounts to integers and assigns an owner. Covered by a migration test. |
+| **Every query is scoped by `user_id`** | One account can never read or modify another's data. Enforced in the repository and tested. |
+| **Salted PBKDF2 instead of plain-text passwords** | Older versions stored plain text. Legacy passwords are upgraded transparently on the next sign-in. |
+| **State-driven navigation (`AuthGate`)** | The root screen is derived from auth and onboarding state, so signing in or out cannot leave a stale back stack. |
+| **Optimistic delete with rollback** | Swipe-to-dismiss needs the item gone immediately. If the database write fails, the list is restored and an error is shown. |
+| **Injectable clock and storage** | `clockProvider`, `appDatabaseProvider` and `sharedPreferencesProvider` are overridden in tests, which makes "this month" logic and persistence deterministic. |
+| **Granular rebuilds with `select`** | Widgets watch only the slice of state they render, for example the theme mode rather than all settings. |
+| **Category enum persisted by name** | Type-safe, consistent icons and colours. Labels can change without a migration, and unknown values fall back safely. |
+
+## Testing
+
+```bash
+flutter test
+```
+
+51 tests in three groups:
+
+- **Unit:** money parsing and formatting, validators, finance calculations (summaries, budget,
+  trends), goal maths, search and grouping, password hashing against a published PBKDF2 reference vector.
+- **Data:** repositories against a real in-memory SQLite database (CRUD, ordering,
+  per-user isolation, DB constraints, legacy-password upgrade), plus a **v3 → v4 migration test**
+  that builds an old-format database and checks every row is converted correctly.
+- **Widget / end-to-end:** sign up → onboarding → add an expense → dashboard updates → *restart
+  the app* → still signed in with the data intact; wrong-password error handling.
+
+The [CI workflow](.github/workflows/ci.yml) runs `dart format`, `flutter analyze` with strict
+lints, and the full test suite on every push and pull request, then builds a debug APK.
+
+## Getting started
+
+```bash
+git clone https://github.com/vishnu97770/Personal-Finance-Repository.git
+cd Personal-Finance-Repository
+flutter pub get
+flutter run            # Android emulator/device, or -d linux for desktop
+```
+
+Requires Flutter 3.35+ (developed on 3.44.4). On Linux desktop, install `libsqlite3-dev`.
+
+## Known limitations and next steps
+
+These are deliberate scope choices for an offline, single-device app:
+
+- **Authentication is local only.** It protects separate profiles on a shared device. A production app
+  would use a backend or a service like Firebase Auth, with secure token storage.
+- **No cloud sync or backup.** A next step would be CSV export/import, then sync behind the existing
+  repository interfaces. Only the data layer would change.
+- **No recurring transactions** or multi-currency conversion yet.
+
+## Documentation
+
+- [Demo script](docs/DEMO_SCRIPT.md): a 5-minute walkthrough for reviewers
+- [Interview notes](docs/INTERVIEW_NOTES.md): design rationale and likely technical questions
+
+## License
+
+See [LICENSE](LICENSE).
