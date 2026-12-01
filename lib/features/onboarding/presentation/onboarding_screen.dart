@@ -24,6 +24,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   final _pageController = PageController();
   final _budgetFormKey = GlobalKey<FormState>();
+  // Errors stay hidden until the first submit, then update live as the user types.
+  AutovalidateMode _autovalidate = AutovalidateMode.disabled;
   final _budgetController = TextEditingController();
   int _page = 0;
   late AppCurrency _currency = ref.read(settingsControllerProvider).currency;
@@ -48,7 +50,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   Future<void> _finish({required bool skipBudget}) async {
     int? budget;
     if (!skipBudget && _budgetController.text.trim().isNotEmpty) {
-      if (!_budgetFormKey.currentState!.validate()) return;
+      if (!_budgetFormKey.currentState!.validate()) {
+        setState(() => _autovalidate = AutovalidateMode.onUserInteraction);
+        return;
+      }
       budget = Money.parseToMinor(_budgetController.text);
     }
     setState(() => _saving = true);
@@ -109,6 +114,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     ),
                     _BudgetPage(
                       formKey: _budgetFormKey,
+                      autovalidateMode: _autovalidate,
                       controller: _budgetController,
                       currency: _currency,
                     ),
@@ -277,9 +283,15 @@ class _CurrencyPage extends StatelessWidget {
 }
 
 class _BudgetPage extends StatelessWidget {
-  const _BudgetPage({required this.formKey, required this.controller, required this.currency});
+  const _BudgetPage({
+    required this.formKey,
+    required this.autovalidateMode,
+    required this.controller,
+    required this.currency,
+  });
 
   final GlobalKey<FormState> formKey;
+  final AutovalidateMode autovalidateMode;
   final TextEditingController controller;
   final AppCurrency currency;
 
@@ -293,6 +305,7 @@ class _BudgetPage extends StatelessWidget {
           'when you get close to the limit.',
       child: Form(
         key: formKey,
+        autovalidateMode: autovalidateMode,
         child: TextFormField(
           key: const Key('onboardingBudget'),
           controller: controller,

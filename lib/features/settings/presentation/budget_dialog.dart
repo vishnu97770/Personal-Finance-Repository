@@ -19,6 +19,9 @@ class _BudgetDialog extends ConsumerStatefulWidget {
 
 class _BudgetDialogState extends ConsumerState<_BudgetDialog> {
   final _formKey = GlobalKey<FormState>();
+
+  // Errors stay hidden until the first submit, then update live as the user types.
+  AutovalidateMode _autovalidate = AutovalidateMode.disabled;
   late final TextEditingController _controller;
 
   @override
@@ -52,6 +55,7 @@ class _BudgetDialogState extends ConsumerState<_BudgetDialog> {
       title: const Text('Monthly budget'),
       content: Form(
         key: _formKey,
+        autovalidateMode: _autovalidate,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -81,6 +85,8 @@ class _BudgetDialogState extends ConsumerState<_BudgetDialog> {
           onPressed: () {
             if (_formKey.currentState!.validate()) {
               _save(Money.parseToMinor(_controller.text));
+            } else {
+              setState(() => _autovalidate = AutovalidateMode.onUserInteraction);
             }
           },
           child: const Text('Save'),

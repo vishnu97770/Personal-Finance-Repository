@@ -19,6 +19,8 @@ class AuthScreen extends ConsumerStatefulWidget {
 
 class _AuthScreenState extends ConsumerState<AuthScreen> {
   final _formKey = GlobalKey<FormState>();
+  // Errors stay hidden until the first submit, then update live as the user types.
+  AutovalidateMode _autovalidate = AutovalidateMode.disabled;
   final _username = TextEditingController();
   final _email = TextEditingController();
   final _password = TextEditingController();
@@ -40,6 +42,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     setState(() {
       _isSignUp = !_isSignUp;
       _error = null;
+      _autovalidate = AutovalidateMode.disabled;
     });
     _formKey.currentState?.reset();
   }
@@ -47,7 +50,10 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   Future<void> _submit() async {
     FocusScope.of(context).unfocus();
     setState(() => _error = null);
-    if (!_formKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate()) {
+      setState(() => _autovalidate = AutovalidateMode.onUserInteraction);
+      return;
+    }
 
     setState(() => _loading = true);
     final auth = ref.read(authControllerProvider.notifier);
@@ -76,6 +82,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
               maxWidth: 440,
               child: Form(
                 key: _formKey,
+                autovalidateMode: _autovalidate,
                 child: AutofillGroup(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,

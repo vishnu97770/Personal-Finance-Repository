@@ -41,6 +41,15 @@ android {
         versionName = flutter.versionName
     }
 
+    packaging {
+        jniLibs {
+            // sqflite_common_ffi bundles SQLite for desktop builds. On Android
+            // the app uses the platform's built-in SQLite via the sqflite
+            // plugin, so this ~1.7 MB-per-ABI library is never loaded.
+            excludes += "lib/*/libsqlite3.so"
+        }
+    }
+
     signingConfigs {
         if (keystorePropertiesFile.exists()) {
             create("release") {

@@ -108,6 +108,23 @@ void main() {
     expect(find.byType(AuthScreen), findsOneWidget);
     expect(find.text('Invalid email or password.'), findsOneWidget);
   });
+
+  testWidgets('field errors appear only after submit and clear as soon as fixed', (tester) async {
+    database = (await tester.runAsync(openTestDatabase))!;
+    addTearDown(() => tester.runAsync(database.close));
+
+    await launchApp(tester);
+    // Typing before the first submit shows no errors.
+    await enter(tester, 'emailField', 'not-an-email');
+    expect(find.text('Please enter a valid email address.'), findsNothing);
+
+    await tap(tester, find.byKey(const Key('authSubmit')));
+    expect(find.text('Please enter a valid email address.'), findsOneWidget);
+
+    // Fixing the field clears its error without pressing submit again.
+    await enter(tester, 'emailField', 'demo@example.com');
+    expect(find.text('Please enter a valid email address.'), findsNothing);
+  });
 }
 
 /// Lets real database I/O finish (it runs outside the test's fake clock)

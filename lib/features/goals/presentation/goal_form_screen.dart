@@ -29,6 +29,8 @@ class GoalFormScreen extends ConsumerStatefulWidget {
 
 class _GoalFormScreenState extends ConsumerState<GoalFormScreen> {
   final _formKey = GlobalKey<FormState>();
+  // Errors stay hidden until the first submit, then update live as the user types.
+  AutovalidateMode _autovalidate = AutovalidateMode.disabled;
   late final TextEditingController _name;
   late final TextEditingController _target;
   late final TextEditingController _saved;
@@ -71,7 +73,10 @@ class _GoalFormScreenState extends ConsumerState<GoalFormScreen> {
 
   Future<void> _save() async {
     FocusScope.of(context).unfocus();
-    if (!_formKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate()) {
+      setState(() => _autovalidate = AutovalidateMode.onUserInteraction);
+      return;
+    }
 
     final target = Money.parseToMinor(_target.text)!;
     final saved = _saved.text.trim().isEmpty ? 0 : Money.parseToMinor(_saved.text)!;
@@ -119,6 +124,7 @@ class _GoalFormScreenState extends ConsumerState<GoalFormScreen> {
       body: SafeArea(
         child: Form(
           key: _formKey,
+          autovalidateMode: _autovalidate,
           child: ResponsiveCenter(
             child: ListView(
               padding: const EdgeInsets.all(Gap.md),
