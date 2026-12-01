@@ -1,0 +1,5 @@
+{
+  "dart.flutterSdkPath": "/opt/flutter",
+  "dart.sdkPath": "/opt/flutter/bin/cache/dart-sdk",
+  "cmake.sourceDirectory": "/home/hp/Personal-Finance-Repository/linux"
+}
